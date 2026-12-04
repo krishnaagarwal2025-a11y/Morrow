@@ -69,7 +69,9 @@ def main():
                 f"  {source['filename']} | "
                 f"page={source['page_number']} | "
                 f"chunk={source['chunk_id']} | "
-                f"similarity={source['similarity']:.4f}"
+                f"rrf_score={(source.get('rrf_score') or 0.0):.6f} | "
+                f"vector_rank={source.get('vector_rank')} | "
+                f"keyword_rank={source.get('keyword_rank')}"
             )
 
             if source["page_number"] == expected_page:

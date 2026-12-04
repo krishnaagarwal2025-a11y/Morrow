@@ -2,7 +2,7 @@ import hashlib
 from pathlib import Path
 
 from ..document_ingestion.chunker import chunk_document
-from ..embeddings.embedder import Embedder
+from ..embeddings.embedder import get_embedder
 
 from .connection import get_connection
 from .repository import (
@@ -72,7 +72,7 @@ def ingest_document(file_path, original_filename=None):
     # Generate embeddings
     # --------------------------------------------------
 
-    embedder = Embedder()
+    embedder = get_embedder()
 
     texts = [
         chunk["text"]

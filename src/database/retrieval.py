@@ -274,7 +274,8 @@ def search_hybrid_rrf(
     embedder,
     top_k=5,
     candidate_k=10,
-    rrf_k=60
+    rrf_k=60,
+    min_similarity=None
 ):
     """
     Hybrid retrieval using Reciprocal Rank Fusion (RRF).
@@ -301,7 +302,8 @@ def search_hybrid_rrf(
     # Retrieve candidates from both systems
     vector_results = search_similar_chunks(
         query_embedding,
-        top_k=candidate_k
+        top_k=candidate_k,
+        min_similarity=min_similarity
     )
 
     keyword_results = search_keyword_chunks(

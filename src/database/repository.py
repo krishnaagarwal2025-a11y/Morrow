@@ -203,13 +203,22 @@ def get_all_documents():
         cursor.execute(
             """
             SELECT
-                id,
-                filename,
-                file_type,
-                created_at,
-                file_hash
+                documents.id,
+                documents.filename,
+                documents.file_type,
+                documents.created_at,
+                documents.file_hash,
+                COUNT(chunks.id) AS chunk_count
             FROM documents
-            ORDER BY created_at DESC;
+            LEFT JOIN chunks
+                ON chunks.document_id = documents.id
+            GROUP BY
+                documents.id,
+                documents.filename,
+                documents.file_type,
+                documents.created_at,
+                documents.file_hash
+            ORDER BY documents.created_at DESC;
             """
         )
 
@@ -223,7 +232,8 @@ def get_all_documents():
                 "filename": row[1],
                 "file_type": row[2],
                 "created_at": row[3],
-                "file_hash": row[4]
+                "file_hash": row[4],
+                "chunk_count": row[5]
             })
 
         return documents

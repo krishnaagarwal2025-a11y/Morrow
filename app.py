@@ -1,12 +1,15 @@
-import streamlit as st
+import os
 import tempfile
 from pathlib import Path
+
+import streamlit as st
 
 from src.database.ingest_document import ingest_document
 from src.database.repository import (
     get_all_documents,
     delete_document
 )
+from src.file_watcher.watcher import WatcherManager
 from src.rag.rag_pipeline import RAGPipeline
 
 
@@ -30,6 +33,40 @@ def get_rag_pipeline():
         top_k=5,
         min_similarity=0.2554
     )
+
+
+@st.cache_resource
+def get_watcher_manager():
+    documents_folder = Path(__file__).resolve().parent / "documents"
+    return WatcherManager(documents_folder)
+
+
+def list_subfolders(folder_path):
+    try:
+        return sorted(
+            [
+                entry
+                for entry in Path(folder_path).iterdir()
+                if entry.is_dir() and not entry.name.startswith(".")
+            ],
+            key=lambda p: p.name.lower()
+        )
+    except OSError:
+        return []
+
+
+def apply_watched_folder(watcher, target_path):
+    cleaned = str(target_path).strip().strip('"').strip("'")
+    watcher.set_folder(cleaned)
+    new_path = str(watcher.folder_path)
+    st.session_state["pending_watcher_folder"] = new_path
+    st.session_state["browse_current_dir"] = new_path
+    st.session_state["show_folder_browser"] = False
+    st.session_state["watcher_notice"] = (
+        "info",
+        f"Watched folder updated to: {watcher.folder_path}"
+    )
+    st.rerun()
 
 
 # ==================================================
@@ -88,14 +125,17 @@ if uploaded_file is not None:
                 temp_path = temp_file.name
 
             # Index document
-            with st.spinner(
-                "Indexing document..."
-            ):
+            try:
+                with st.spinner(
+                    "Indexing document..."
+                ):
 
-                document_id = ingest_document(
-                    temp_path,
-                    original_filename=uploaded_file.name
-                )
+                    document_id = ingest_document(
+                        temp_path,
+                        original_filename=uploaded_file.name
+                    )
+            finally:
+                Path(temp_path).unlink(missing_ok=True)
 
             st.success(
                 f"Document indexed successfully! "
@@ -117,6 +157,168 @@ if uploaded_file is not None:
             st.error(
                 f"Failed to index document: {error}"
             )
+
+
+# ==================================================
+# FOLDER WATCHER
+# ==================================================
+
+st.divider()
+
+st.header("📁 Folder Watcher")
+
+watcher = get_watcher_manager()
+is_watching = watcher.is_running()
+
+if "pending_watcher_folder" in st.session_state:
+    st.session_state["watcher_folder_input"] = st.session_state.pop(
+        "pending_watcher_folder"
+    )
+elif "watcher_folder_input" not in st.session_state:
+    st.session_state["watcher_folder_input"] = str(watcher.folder_path)
+
+path_col, browse_col, apply_col = st.columns([4, 1, 1], vertical_alignment="bottom")
+
+with path_col:
+    folder_input = st.text_input(
+        "Folder to watch",
+        key="watcher_folder_input"
+    )
+
+with browse_col:
+    if st.button("Browse..."):
+        st.session_state["show_folder_browser"] = not st.session_state.get(
+            "show_folder_browser",
+            False
+        )
+        st.session_state.setdefault(
+            "browse_current_dir",
+            str(watcher.folder_path)
+        )
+
+with apply_col:
+    if st.button("Set Folder"):
+        try:
+            apply_watched_folder(watcher, folder_input)
+        except Exception as error:
+            st.error(f"Invalid folder: {error}")
+
+if st.session_state.get("show_folder_browser", False):
+    current_dir = Path(
+        st.session_state.get("browse_current_dir", str(watcher.folder_path))
+    )
+    if not current_dir.exists() or not current_dir.is_dir():
+        current_dir = watcher.folder_path
+
+    with st.container(border=True):
+        st.write(f"**Browsing:** `{current_dir}`")
+
+        nav_col1, nav_col2, nav_col3 = st.columns([1, 2, 2])
+
+        with nav_col1:
+            if st.button("⬆️ Up", disabled=(current_dir.parent == current_dir)):
+                st.session_state["browse_current_dir"] = str(current_dir.parent)
+                st.rerun()
+
+        with nav_col2:
+            drives = os.listdrives() if hasattr(os, "listdrives") else []
+            if drives:
+                current_drive = current_dir.anchor
+                drive_index = (
+                    drives.index(current_drive)
+                    if current_drive in drives
+                    else 0
+                )
+                chosen_drive = st.selectbox(
+                    "Drive",
+                    drives,
+                    index=drive_index,
+                    label_visibility="collapsed"
+                )
+                if chosen_drive != current_drive:
+                    st.session_state["browse_current_dir"] = chosen_drive
+                    st.rerun()
+
+        with nav_col3:
+            if st.button("✅ Select This Folder"):
+                try:
+                    apply_watched_folder(watcher, current_dir)
+                except Exception as error:
+                    st.error(f"Invalid folder: {error}")
+
+        subfolders = list_subfolders(current_dir)
+        if subfolders:
+            sub_col1, sub_col2 = st.columns([4, 1], vertical_alignment="bottom")
+            with sub_col1:
+                chosen_sub = st.selectbox(
+                    "Subfolders",
+                    subfolders,
+                    format_func=lambda p: f"📁 {p.name}"
+                )
+            with sub_col2:
+                if st.button("Open"):
+                    st.session_state["browse_current_dir"] = str(chosen_sub)
+                    st.rerun()
+        else:
+            st.caption("No subfolders in this directory.")
+
+st.caption(f"Active watched folder: `{watcher.folder_path}`")
+st.write(
+    f"Status: {'🟢 Running' if is_watching else '⚪ Stopped'}"
+)
+
+watch_col1, watch_col2 = st.columns(2)
+
+with watch_col1:
+    if is_watching:
+        if st.button("Stop Watcher"):
+            try:
+                watcher.stop()
+                st.session_state["watcher_notice"] = (
+                    "info",
+                    "Folder watcher stopped."
+                )
+                st.rerun()
+            except Exception as error:
+                st.error(f"Failed to stop watcher: {error}")
+    else:
+        if st.button("Start Watcher"):
+            try:
+                with st.spinner("Starting watcher and scanning folder..."):
+                    watcher.start()
+                st.session_state["watcher_notice"] = (
+                    "success",
+                    "Folder watcher started."
+                )
+                st.rerun()
+            except Exception as error:
+                st.error(f"Failed to start watcher: {error}")
+
+with watch_col2:
+    if st.button("Rescan Folder"):
+        try:
+            with st.spinner("Scanning watched folder..."):
+                watcher.rescan()
+            st.session_state["watcher_notice"] = (
+                "success",
+                "Folder rescan complete."
+            )
+            st.rerun()
+        except Exception as error:
+            st.error(f"Failed to rescan folder: {error}")
+
+if "watcher_notice" in st.session_state:
+    notice_level, notice_text = st.session_state.pop("watcher_notice")
+    getattr(st, notice_level)(notice_text)
+
+if watcher.last_scan_summary is not None:
+    summary = watcher.last_scan_summary
+    st.caption(
+        f"Last scan ({watcher.last_scan_time}): "
+        f"{summary['files_found']} supported found | "
+        f"{summary['files_indexed']} newly indexed | "
+        f"{summary['paths_updated']} paths updated"
+    )
 
 
 # ==================================================
@@ -145,6 +347,7 @@ try:
             filename = document["filename"]
             file_type = document["file_type"]
             created_at = document["created_at"]
+            chunk_count = document.get("chunk_count", 0)
 
             with st.container(border=True):
 
@@ -160,6 +363,7 @@ try:
 
                     st.caption(
                         f"Type: {file_type}  |  "
+                        f"Chunks: {chunk_count}  |  "
                         f"Document ID: {document_id}  |  "
                         f"Indexed: {created_at}"
                     )

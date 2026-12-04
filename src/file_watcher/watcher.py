@@ -1,4 +1,6 @@
+import threading
 import time
+from datetime import datetime
 from pathlib import Path
 
 from watchdog.observers import Observer
@@ -118,7 +120,7 @@ class DocumentEventHandler(FileSystemEventHandler):
                 f"Skipped {file_path.name}: "
                 "file is empty or unavailable."
             )
-            return
+            return False
 
         try:
             document_id = ingest_document(
@@ -131,17 +133,20 @@ class DocumentEventHandler(FileSystemEventHandler):
                 f"{file_path.name} "
                 f"(Document ID: {document_id})"
             )
+            return True
 
         except ValueError as error:
             print(
                 f"Skipped {file_path.name}: {error}"
             )
+            return False
 
         except Exception as error:
             print(
                 f"Failed to index "
-                f"{file_path.name}: {error}"
+                f"{file_path.name}: {type(error).__name__}: {error}"
             )
+            return False
 
     def sync_modified_file(self, file_path):
         file_path = Path(file_path)
@@ -521,8 +526,8 @@ def initial_scan(folder_path, event_handler):
             f"{file_path.name}"
         )
 
-        event_handler.index_file(file_path)
-        files_indexed += 1
+        if event_handler.index_file(file_path):
+            files_indexed += 1
 
     print(
         f"Initial scan complete: "
@@ -530,6 +535,89 @@ def initial_scan(folder_path, event_handler):
         f"{files_indexed} indexed, "
         f"{paths_updated} existing paths updated."
     )
+
+    return {
+        "files_found": files_found,
+        "files_indexed": files_indexed,
+        "paths_updated": paths_updated,
+    }
+
+
+class WatcherManager:
+    """Manages a background watchdog Observer and scan state for the UI."""
+
+    def __init__(self, folder_path):
+        self.folder_path = Path(folder_path).resolve()
+        self._lock = threading.Lock()
+        self.observer = None
+        self.event_handler = None
+        self.last_scan_summary = None
+        self.last_scan_time = None
+
+    def is_running(self):
+        return self.observer is not None and self.observer.is_alive()
+
+    def _ensure_folder(self):
+        if not self.folder_path.exists() or not self.folder_path.is_dir():
+            raise ValueError(
+                f"Folder does not exist or is not a directory: {self.folder_path}"
+            )
+
+    def set_folder(self, new_folder_path):
+        if not str(new_folder_path).strip():
+            raise ValueError("Please enter or select a valid folder path.")
+
+        resolved = Path(new_folder_path).expanduser().resolve()
+        if not resolved.exists() or not resolved.is_dir():
+            raise ValueError(
+                f"Folder does not exist or is not a directory: {resolved}"
+            )
+
+        with self._lock:
+            if self.is_running():
+                self.observer.stop()
+                self.observer.join(timeout=5)
+                self.observer = None
+
+            self.folder_path = resolved
+            self.event_handler = None
+            self.last_scan_summary = None
+            self.last_scan_time = None
+
+    def rescan(self):
+        with self._lock:
+            self._ensure_folder()
+            handler = self.event_handler or DocumentEventHandler(self.folder_path)
+            summary = initial_scan(self.folder_path, handler)
+            self.last_scan_summary = summary
+            self.last_scan_time = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+            return summary
+
+    def start(self):
+        with self._lock:
+            if self.is_running():
+                return
+            self._ensure_folder()
+            self.event_handler = DocumentEventHandler(self.folder_path)
+            self.last_scan_summary = initial_scan(
+                self.folder_path,
+                self.event_handler
+            )
+            self.last_scan_time = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+            self.observer = Observer()
+            self.observer.schedule(
+                self.event_handler,
+                str(self.folder_path),
+                recursive=False
+            )
+            self.observer.start()
+
+    def stop(self):
+        with self._lock:
+            if self.observer is not None:
+                self.observer.stop()
+                self.observer.join(timeout=5)
+                self.observer = None
 
 
 def start_watcher(folder_path):

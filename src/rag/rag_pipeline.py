@@ -1,4 +1,4 @@
-from ..embeddings.embedder import Embedder
+from ..embeddings.embedder import get_embedder
 from src.database.retrieval import search_hybrid_rrf
 
 from .context_builder import build_context
@@ -10,7 +10,7 @@ from .source_formatter import format_sources
 class RAGPipeline:
 
     def __init__(self, top_k=3, min_similarity=None):
-        self.embedder = Embedder()
+        self.embedder = get_embedder()
         self.top_k = top_k
         self.min_similarity = min_similarity
 
@@ -21,7 +21,8 @@ class RAGPipeline:
             query=question,
             embedder=self.embedder,
             top_k=self.top_k,
-            candidate_k=5
+            candidate_k=5,
+            min_similarity=self.min_similarity
         )
 
         # 2. If no relevant chunks were found,

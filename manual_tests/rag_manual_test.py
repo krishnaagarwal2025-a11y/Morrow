@@ -44,12 +44,12 @@ for index, test in enumerate(test_queries, start=1):
     sources = result["sources"]
 
     if sources:
-        top_similarity = max(
-            source["similarity"]
+        top_rrf = max(
+            source.get("rrf_score") or 0.0
             for source in sources
         )
     else:
-        top_similarity = None
+        top_rrf = None
 
     print("\n" + "-" * 80)
     print(f"TEST {index}")
@@ -58,10 +58,10 @@ for index, test in enumerate(test_queries, start=1):
     print(f"Question: {question}")
     print(f"Expected: {expected}")
 
-    if top_similarity is not None:
-        print(f"Top similarity: {top_similarity:.4f}")
+    if top_rrf is not None:
+        print(f"Top RRF score: {top_rrf:.6f}")
     else:
-        print("Top similarity: None")
+        print("Top RRF score: None")
 
     print("\nAnswer:")
     print(result["answer"])
@@ -74,7 +74,9 @@ for index, test in enumerate(test_queries, start=1):
                 f"File: {source['filename']} | "
                 f"Page: {source['page_number']} | "
                 f"Chunk: {source['chunk_id']} | "
-                f"Similarity: {source['similarity']:.4f}"
+                f"RRF: {(source.get('rrf_score') or 0.0):.6f} | "
+                f"Vector rank: {source.get('vector_rank')} | "
+                f"Keyword rank: {source.get('keyword_rank')}"
             )
     else:
         print("No relevant sources found.")
