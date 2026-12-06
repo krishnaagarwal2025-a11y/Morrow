@@ -317,6 +317,8 @@ if watcher.last_scan_summary is not None:
         f"Last scan ({watcher.last_scan_time}): "
         f"{summary['files_found']} supported found | "
         f"{summary['files_indexed']} newly indexed | "
+        f"{summary.get('files_updated', 0)} updated | "
+        f"{summary.get('files_removed', 0)} removed | "
         f"{summary['paths_updated']} paths updated"
     )
 
@@ -517,7 +519,7 @@ if st.button("Ask Morrow"):
 
             if result["sources"]:
 
-                for source in result["sources"]:
+                for index, source in enumerate(result["sources"], start=1):
 
                     filename = source["filename"]
                     page = source["page_number"]
@@ -539,7 +541,7 @@ if st.button("Ask Morrow"):
                         )
 
                     st.write(
-                        f"📄 **{filename}** — "
+                        f"**[Source {index}]** 📄 **{filename}** — "
                         f"{location} — "
                         f"Chunk: {source['chunk_id']}"
                     )

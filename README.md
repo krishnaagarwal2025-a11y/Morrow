@@ -192,10 +192,10 @@ Morrow combines two complementary retrieval signals in `src/database/retrieval.p
 
 `RAGPipeline` (`src/rag/rag_pipeline.py`) orchestrates:
 
-1. `search_hybrid_rrf(..., min_similarity=self.min_similarity)`
+1. `search_hybrid_rrf(..., candidate_k=max(top_k * 4, 20), min_similarity=self.min_similarity, max_per_doc=2)` for balanced multi-document retrieval with single-document backfill
 2. Short-circuit return if no chunks pass retrieval/relevance filtering
-3. `build_context()` to format numbered source blocks
-4. `build_rag_prompt()` to instruct the model to use only supplied evidence
+3. `build_context()` to format numbered source blocks (`SOURCE 1`, `SOURCE 2`, ...)
+4. `build_rag_prompt()` to instruct the model to ground answers in retrieved context and cite sources inline (`[Source N]`)
 5. `generate_response()` (`src/rag/llm.py`) to call Ollama `http://localhost:11434/api/generate`
 6. `format_sources()` to attach filename, page number, chunk ID, and RRF rank metadata
 

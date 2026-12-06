@@ -9,10 +9,11 @@ from .source_formatter import format_sources
 
 class RAGPipeline:
 
-    def __init__(self, top_k=3, min_similarity=None):
+    def __init__(self, top_k=3, min_similarity=None, max_per_doc=2):
         self.embedder = get_embedder()
         self.top_k = top_k
         self.min_similarity = min_similarity
+        self.max_per_doc = max_per_doc
 
     def answer(self, question):
 
@@ -21,8 +22,9 @@ class RAGPipeline:
             query=question,
             embedder=self.embedder,
             top_k=self.top_k,
-            candidate_k=5,
-            min_similarity=self.min_similarity
+            candidate_k=max(self.top_k * 4, 20),
+            min_similarity=self.min_similarity,
+            max_per_doc=self.max_per_doc
         )
 
         # 2. If no relevant chunks were found,

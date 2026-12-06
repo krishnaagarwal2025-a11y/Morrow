@@ -1,3 +1,4 @@
+import re
 import sys
 from pathlib import Path
 
@@ -61,7 +62,7 @@ def main():
         print("\nSources:")
 
         citation_found = False
-        supporting_source_found = False
+        inline_citation_matched = False
 
         for source in result["sources"]:
 
@@ -77,20 +78,24 @@ def main():
             if source["page_number"] == expected_page:
                 citation_found = True
 
-                # Retrieve the actual chunk text from the result
-                # corresponding to this source.
-                #
-                # The source formatter currently exposes metadata,
-                # so this test checks page-level citation presence.
+        # Check whether the generated answer cites a [Source N] whose page matches expected_page
+        cited_indices = [
+            int(match)
+            for match in re.findall(r"\[Source\s+(\d+)\]", result["answer"], re.IGNORECASE)
+        ]
+        for idx in cited_indices:
+            if 1 <= idx <= len(result["sources"]):
+                if result["sources"][idx - 1]["page_number"] == expected_page:
+                    inline_citation_matched = True
+
+        print(f"\nCited indices in answer: {cited_indices}")
+        print(f"Expected page retrieved: {citation_found} | Inline citation matched page: {inline_citation_matched}")
 
         # ---------------------------------------------------------
         # Citation evaluation
         # ---------------------------------------------------------
 
-        if citation_found:
-            supporting_source_found = True
-
-        if supporting_source_found:
+        if citation_found and inline_citation_matched:
             passed += 1
             print("\nResult: PASS")
         else:

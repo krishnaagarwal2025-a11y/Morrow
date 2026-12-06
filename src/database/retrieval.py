@@ -269,13 +269,43 @@ def search_hybrid_chunks(
 
     return ranked_results[:top_k]
 
+def _select_diverse_top_k(ranked_results, top_k, max_per_doc=None):
+    """Select up to top_k results while capping chunks per document, backfilling if needed."""
+    if max_per_doc is None or max_per_doc <= 0:
+        return ranked_results[:top_k]
+
+    selected = []
+    deferred = []
+    doc_counts = {}
+
+    for result in ranked_results:
+        doc_id = result["document_id"]
+        count = doc_counts.get(doc_id, 0)
+
+        if count < max_per_doc:
+            selected.append(result)
+            doc_counts[doc_id] = count + 1
+            if len(selected) == top_k:
+                return selected
+        else:
+            deferred.append(result)
+
+    for result in deferred:
+        selected.append(result)
+        if len(selected) == top_k:
+            break
+
+    return selected
+
+
 def search_hybrid_rrf(
     query,
     embedder,
     top_k=5,
     candidate_k=10,
     rrf_k=60,
-    min_similarity=None
+    min_similarity=None,
+    max_per_doc=None
 ):
     """
     Hybrid retrieval using Reciprocal Rank Fusion (RRF).
@@ -364,7 +394,11 @@ def search_hybrid_rrf(
         reverse=True
     )
 
-    return ranked_results[:top_k]
+    return _select_diverse_top_k(
+        ranked_results,
+        top_k=top_k,
+        max_per_doc=max_per_doc
+    )
 
 def normalize_scores(results, score_key):
     if not results:

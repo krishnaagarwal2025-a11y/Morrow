@@ -208,6 +208,7 @@ def get_all_documents():
                 documents.file_type,
                 documents.created_at,
                 documents.file_hash,
+                documents.file_path,
                 COUNT(chunks.id) AS chunk_count
             FROM documents
             LEFT JOIN chunks
@@ -217,7 +218,8 @@ def get_all_documents():
                 documents.filename,
                 documents.file_type,
                 documents.created_at,
-                documents.file_hash
+                documents.file_hash,
+                documents.file_path
             ORDER BY documents.created_at DESC;
             """
         )
@@ -233,7 +235,8 @@ def get_all_documents():
                 "file_type": row[2],
                 "created_at": row[3],
                 "file_hash": row[4],
-                "chunk_count": row[5]
+                "file_path": row[5],
+                "chunk_count": row[6]
             })
 
         return documents

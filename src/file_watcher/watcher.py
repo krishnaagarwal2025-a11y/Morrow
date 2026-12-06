@@ -13,10 +13,12 @@ from ..database.ingest_document import (
 
 from ..database.connection import get_connection
 from ..database.repository import (
-    find_document_by_path,
-    find_document_by_hash,
+    delete_document,
     delete_document_by_path,
-    update_document_path
+    find_document_by_hash,
+    find_document_by_path,
+    get_all_documents,
+    update_document_path,
 )
 
 
@@ -90,27 +92,7 @@ class DocumentEventHandler(FileSystemEventHandler):
         return True
 
     def _delete_document(self, document_id):
-        connection = get_connection()
-
-        try:
-            cursor = connection.cursor()
-
-            cursor.execute(
-                """
-                DELETE FROM documents
-                WHERE id = %s;
-                """,
-                (document_id,)
-            )
-
-            connection.commit()
-
-        except Exception:
-            connection.rollback()
-            raise
-
-        finally:
-            connection.close()
+        delete_document(document_id)
 
     def index_file(self, file_path):
         file_path = Path(file_path)
@@ -152,7 +134,7 @@ class DocumentEventHandler(FileSystemEventHandler):
         file_path = Path(file_path)
 
         if not self._is_file_ready(file_path):
-            return
+            return "skipped"
 
         try:
             resolved_path = str(file_path.resolve())
@@ -167,8 +149,7 @@ class DocumentEventHandler(FileSystemEventHandler):
                     "Indexing as a new document."
                 )
 
-                self.index_file(file_path)
-                return
+                return "indexed" if self.index_file(file_path) else "skipped"
 
             new_hash = calculate_file_hash(
                 str(file_path)
@@ -180,7 +161,7 @@ class DocumentEventHandler(FileSystemEventHandler):
                     f"for {file_path.name}. "
                     "Skipping re-indexing."
                 )
-                return
+                return "unchanged"
 
             print(
                 f"Content changed for "
@@ -192,13 +173,14 @@ class DocumentEventHandler(FileSystemEventHandler):
                 existing_document["id"]
             )
 
-            self.index_file(file_path)
+            return "updated" if self.index_file(file_path) else "skipped"
 
         except Exception as error:
             print(
                 f"Failed to process modified file "
-                f"{file_path.name}: {error}"
+                f"{file_path.name}: {type(error).__name__}: {error}"
             )
+            return "skipped"
 
     def on_created(self, event):
         if event.is_directory:
@@ -452,13 +434,16 @@ class DocumentEventHandler(FileSystemEventHandler):
 
 
 def initial_scan(folder_path, event_handler):
-    folder = Path(folder_path)
+    folder = Path(folder_path).resolve()
 
     print("\nPerforming initial folder scan...")
 
     files_found = 0
     files_indexed = 0
+    files_updated = 0
+    files_removed = 0
     paths_updated = 0
+    disk_paths = set()
 
     for file_path in folder.iterdir():
 
@@ -471,6 +456,7 @@ def initial_scan(folder_path, event_handler):
         files_found += 1
 
         resolved_path = str(file_path.resolve())
+        disk_paths.add(resolved_path)
 
         # First check whether this exact path is already known.
         existing_document = find_document_by_path(
@@ -478,10 +464,8 @@ def initial_scan(folder_path, event_handler):
         )
 
         if existing_document is not None:
-            print(
-                f"Already indexed: "
-                f"{file_path.name}"
-            )
+            if event_handler.sync_modified_file(file_path) == "updated":
+                files_updated += 1
             continue
 
         # If the path is unknown, check whether the
@@ -515,7 +499,7 @@ def initial_scan(folder_path, event_handler):
         except Exception as error:
             print(
                 f"Failed to check existing hash "
-                f"for {file_path.name}: {error}"
+                f"for {file_path.name}: {type(error).__name__}: {error}"
             )
             continue
 
@@ -529,16 +513,38 @@ def initial_scan(folder_path, event_handler):
         if event_handler.index_file(file_path):
             files_indexed += 1
 
+    # Prune DB records belonging directly to this folder that no longer exist on disk.
+    for document in get_all_documents():
+        doc_path = Path(document["file_path"]).resolve()
+        if doc_path.parent == folder and str(doc_path) not in disk_paths:
+            try:
+                removed_name = delete_document(document["id"])
+                if removed_name:
+                    print(
+                        f"Removed missing watched document: "
+                        f"{removed_name} (Document ID: {document['id']})"
+                    )
+                    files_removed += 1
+            except Exception as error:
+                print(
+                    f"Failed to prune deleted document "
+                    f"{document['filename']}: {type(error).__name__}: {error}"
+                )
+
     print(
         f"Initial scan complete: "
         f"{files_found} supported files found, "
         f"{files_indexed} indexed, "
+        f"{files_updated} updated, "
+        f"{files_removed} removed, "
         f"{paths_updated} existing paths updated."
     )
 
     return {
         "files_found": files_found,
         "files_indexed": files_indexed,
+        "files_updated": files_updated,
+        "files_removed": files_removed,
         "paths_updated": paths_updated,
     }
 
