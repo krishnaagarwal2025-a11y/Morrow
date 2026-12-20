@@ -194,8 +194,8 @@ def insert_chunk(
     )
 
 
-def get_all_documents():
-    connection = get_connection()
+def get_all_documents(*, connect_timeout=None):
+    connection = get_connection(connect_timeout=connect_timeout)
 
     try:
         cursor = connection.cursor()

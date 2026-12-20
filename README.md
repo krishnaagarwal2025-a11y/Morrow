@@ -2,6 +2,10 @@
 
 > A local-first, document-grounded AI system for automatically indexing documents and answering natural-language questions using semantic and hybrid retrieval.
 
+**Windows beta (v0.1.0-beta.1).** Install Morrow on your PC using the [Windows setup guide](#first-time-windows-setup). The public landing page provides project information and links. Document indexing and query processing run locally on your PC.
+
+The current Windows setup has passed offline indexing and Qwen answer/citation checks. A clean Windows guest passed dependency installation, offline embedding and Qwen generation, but the full indexing check timed out in that guest. Clean-install compatibility is still being validated.
+
 Morrow is a learning-focused RAG (Retrieval-Augmented Generation) system designed to turn a collection of local documents into searchable knowledge.
 
 Instead of manually organizing information into a knowledge base, Morrow can ingest documents, extract their content, split them into chunks, generate vector embeddings, store them in PostgreSQL with pgvector, retrieve relevant information using hybrid search, and pass the retrieved context to a local language model to generate grounded answers.
@@ -96,7 +100,7 @@ Morrow separates **document ingestion** from **question answering** so that embe
 - **Ingestion:** `extract_document()` → `chunk_document()` → `get_embedder().embed_texts()` → transactional PostgreSQL insert (`documents` + `chunks`).
 - **Retrieval & Generation:** query embedding + PostgreSQL full-text search → Reciprocal Rank Fusion (`search_hybrid_rrf`) → `build_context()` → `build_rag_prompt()` → Ollama `/api/generate` → formatted answer + sources.
 
-Keeping the embedding model (`all-MiniLM-L6-v2`) independent from the local Ollama generation model (`qwen2.5:1.5b`) means changing the generation LLM does not require re-embedding existing documents.
+Keeping the embedding model (`all-MiniLM-L6-v2`) independent from the local Ollama generation model (`qwen3.5:4b`) means changing the generation LLM does not require re-embedding existing documents.
 
 ---
 
@@ -142,7 +146,7 @@ Keeping the embedding model (`all-MiniLM-L6-v2`) independent from the local Olla
 - **PDF & DOCX Parsing:** `PyMuPDF`, `python-docx`
 - **Embeddings:** `sentence-transformers` (`all-MiniLM-L6-v2`, 384 dimensions)
 - **Database:** PostgreSQL 18 + `pgvector` (`psycopg`)
-- **Local LLM:** Ollama HTTP API (`/api/generate`, currently configured for `qwen2.5:1.5b`)
+- **Local LLM:** Ollama HTTP API (`/api/generate` with `qwen3.5:4b`)
 - **Folder Sync:** `watchdog`
 - **Testing:** `pytest`
 
@@ -152,6 +156,7 @@ Keeping the embedding model (`all-MiniLM-L6-v2`) independent from the local Olla
 
 ```text
 Morrow/
+├── .streamlit/config.toml     # Local-only UI binding (localhost) & telemetry disabled
 ├── app.py                     # Main Streamlit application
 ├── pytest.ini                 # Pytest config (testpaths = tests)
 ├── requirements.txt           # Python dependencies
@@ -160,7 +165,7 @@ Morrow/
 ├── src/
 │   ├── database/              # Connection, transactional ingestion, repository, retrieval
 │   ├── document_ingestion/    # Format extractors and word-based chunker
-│   ├── embeddings/            # Thread-safe shared Embedder (all-MiniLM-L6-v2)
+│   ├── embeddings/            # Offline-first thread-safe Embedder (all-MiniLM-L6-v2)
 │   ├── file_watcher/          # Watchdog handler, initial_scan, WatcherManager
 │   ├── rag/                   # Context builder, prompt, Ollama client, source formatter, RAGPipeline
 │   └── ui/                    # Early UI prototype
@@ -227,30 +232,75 @@ Evaluation scripts and datasets live in `evaluation/`:
 
 # Running Morrow
 
-1. Activate the virtual environment:
+## First-time Windows setup
+
+Download the [beta source archive](https://github.com/krishnaagarwal2025-a11y/Morrow/releases/tag/v0.1.0-beta.1) and extract it to a writable folder, or clone this repository. Install Python 3.13, the [Microsoft Visual C++ x64 Redistributable](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist/), PostgreSQL with [pgvector for Windows](https://github.com/pgvector/pgvector#windows), and [Ollama for Windows](https://docs.ollama.com/windows). Run the following from the Morrow checkout while online. Add PostgreSQL's `bin` folder to `PATH` if PowerShell cannot find `psql` or `createdb`.
+
+1. Create the Python environment and install the packages.
 
    ```powershell
-   .\.venv\Scripts\Activate.ps1
+   py -3.13 -m venv .venv
+   .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+   New-Item -ItemType Directory -Path documents -Force | Out-Null
    ```
 
-2. Ensure PostgreSQL (with `pgvector`) and Ollama are running:
+2. Start PostgreSQL and create a dedicated empty database. Apply Morrow's schema with an administrator or database owner allowed to enable pgvector. Set the connection values in your local `.env` as described under [Environment Configuration](#environment-configuration).
 
    ```powershell
-   ollama serve
-   ollama pull qwen2.5:1.5b
+   createdb -U postgres Morrow
+   psql -U postgres -d Morrow -f src/database/schema.sql
    ```
 
-3. Start the Streamlit app:
+3. Start Ollama and download both models before going offline. The first command downloads the generation model. The second caches the separate embedding model.
 
    ```powershell
-   streamlit run app.py
+   ollama pull qwen3.5:4b
+   .\.venv\Scripts\python.exe -c "from src.embeddings.embedder import Embedder; Embedder()"
    ```
 
-4. Run the automated lifecycle test:
+## Run after setup
 
-   ```powershell
-   pytest -v
-   ```
+With PostgreSQL running, start Ollama from a separate PowerShell window in local-only mode. If the Ollama tray app is already running, exit it before starting the local command.
+
+```powershell
+$env:OLLAMA_NO_CLOUD = "1"
+ollama serve
+```
+
+Start Morrow from the checkout with the embedding cache in offline mode, then open [the local workspace](http://localhost:8501/workspace).
+
+```powershell
+$env:HF_HUB_OFFLINE = "1"
+.\.venv\Scripts\python.exe -m streamlit run app.py
+```
+
+The workspace binds to localhost. Use it on the same PC where your documents, PostgreSQL and Ollama are installed.
+
+If Ollama reports a CPU buffer allocation failure, free up system memory and Windows commit headroom, then retry.
+
+## Developer verification
+
+Run the lifecycle test only against a disposable database and a test checkout because it writes to the watched folder and index.
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install pytest
+.\.venv\Scripts\python.exe -m pytest -v
+```
+
+## Code context for coding agents
+
+[Fullerenes](https://github.com/codebreaker77/Fullerenes) is an optional developer tool. It builds a local SQLite graph of Morrow's source so coding agents can request targeted context under a token budget. It does not change the prompts or token limits used by Morrow's document-answering model.
+
+With Node.js 24 and npm installed, run these commands from the checkout:
+
+```powershell
+npm ci
+npm run context:index
+npm run context:query -- "Where does Morrow generate a cited answer?"
+npm run context:stats
+```
+
+Run `npm run context:index` again after code changes. Queries default to a 1,200-token context budget. The index follows `.gitignore`, which excludes local documents, sample files, evaluation datasets, and environment files. The graph stays in `.fullerenes/`. To connect a coding agent over MCP, configure its stdio server to run `npm --silent run context:mcp` with the Morrow checkout as its working directory.
 
 ---
 

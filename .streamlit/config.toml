@@ -1,0 +1,7 @@
+[browser]
+gatherUsageStats = false
+
+[server]
+address = "localhost"
+# Morrow watches document folders separately. Skip Streamlit's source scan of model dependencies.
+fileWatcherType = "none"

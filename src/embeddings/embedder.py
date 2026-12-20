@@ -1,8 +1,5 @@
 import threading
 
-from sentence_transformers import SentenceTransformer
-
-
 MODEL_NAME = "all-MiniLM-L6-v2"
 
 _embedder_instance = None
@@ -11,8 +8,19 @@ _embedder_lock = threading.Lock()
 
 class Embedder:
 
-    def __init__(self):
-        self.model = SentenceTransformer(MODEL_NAME)
+    def __init__(self, allow_download=True):
+        from sentence_transformers import SentenceTransformer
+
+        try:
+            self.model = SentenceTransformer(
+                MODEL_NAME,
+                local_files_only=True
+            )
+        except Exception:
+            if not allow_download:
+                raise
+            # Only download on first run if the model is not cached locally yet.
+            self.model = SentenceTransformer(MODEL_NAME)
 
     def embed_text(self, text):
         return self.model.encode(

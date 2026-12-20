@@ -1,0 +1,137 @@
+<style>
+  .stApp:has(.morrow-workspace) {
+    --morrow-card: var(--morrow-sheet);
+    background: var(--morrow-paper);
+    color: var(--morrow-ink);
+    color-scheme: light;
+  }
+  .stApp:has(.morrow-workspace) [data-testid="stHeader"] { display: none; }
+  .stApp:has(.morrow-workspace) [data-testid="stElementContainer"]:has(.morrow-workspace) { display: none; }
+  .stApp:has(.morrow-workspace) [data-testid="stMainBlockContainer"] {
+    width: min(1200px, calc(100% - clamp(32px, 9vw, 140px)));
+    max-width: none;
+    padding: clamp(24px, 5vw, 64px) 0;
+  }
+  .stApp:has(.morrow-workspace) :is(h1, h2, h3) {
+    color: var(--morrow-ink);
+    font-family: var(--morrow-serif);
+    font-weight: 400;
+    letter-spacing: -0.035em;
+  }
+  .stApp:has(.morrow-workspace) h1 { font-size: clamp(2.65rem, 6vw, 5rem); line-height: 1; }
+  .stApp:has(.morrow-workspace) h2 { font-size: clamp(1.65rem, 3vw, 2.35rem); }
+  .stApp:has(.morrow-workspace) :is(p, label, summary, [data-testid="stText"]) { color: var(--morrow-ink); }
+  .stApp:has(.morrow-workspace) [data-testid="stAlert"] p { color: inherit; }
+  .stApp:has(.morrow-workspace) [data-testid="stCaptionContainer"] p { color: var(--morrow-muted); }
+  .st-key-morrow_intro { padding-bottom: 20px; border-bottom: 1px solid var(--morrow-rule); }
+  .st-key-morrow_intro [data-testid="stPageLink"] a::before {
+    content: "";
+    width: 25px;
+    height: 25px;
+    flex: 0 0 25px;
+    background: var(--morrow-logo) center / contain no-repeat;
+  }
+  .st-key-morrow_intro [data-testid="stCaptionContainer"] p {
+    font: 600 11px/1.45 var(--morrow-mono);
+    letter-spacing: 0.11em;
+  }
+  .stApp:has(.morrow-workspace) a { color: var(--morrow-green); }
+  .st-key-morrow_intro [data-testid="stPageLink"] { margin-bottom: 14px; }
+  .stApp:has(.morrow-workspace) [data-testid="stPageLink"] a:hover { background: #e9ebdf; }
+  .stApp:has(.morrow-workspace) [data-testid="stVerticalBlockBorderWrapper"] {
+    border-color: var(--morrow-rule);
+  }
+  .stApp:has(.morrow-workspace) :is(.st-key-morrow_question, .st-key-morrow_intake, .st-key-morrow_library, .st-key-morrow_watcher) {
+    background: var(--morrow-card);
+    border: 0;
+    border-top: 1px solid var(--morrow-green);
+    border-radius: 0;
+    padding: clamp(15px, 2.4vw, 27px);
+    min-width: 0;
+  }
+  .stApp:has(.morrow-workspace) .st-key-morrow_answer {
+    background: #edf0e5;
+    border: 1px solid #c1c9b6;
+    border-left: 3px solid #69895f;
+    border-radius: 5px;
+    padding: clamp(13px, 2vw, 19px);
+  }
+  .st-key-morrow_library [class*="st-key-morrow_document_"] {
+    border-top: 1px solid var(--morrow-rule);
+    padding-block: 13px;
+  }
+  .stApp:has(.morrow-workspace) .morrow-citation {
+    border: 0;
+    border-top: 1px solid var(--morrow-rule);
+    overflow-wrap: anywhere;
+  }
+  .morrow-citation summary { cursor: pointer; padding: 12px; }
+  .morrow-citation summary span {
+    display: inline-block;
+    margin-right: 4px;
+    background: var(--morrow-accent);
+    color: var(--morrow-ink);
+    font: 600 11px/1.6 var(--morrow-mono);
+    padding-inline: 5px;
+  }
+  .morrow-citation blockquote {
+    margin: 0 12px 10px;
+    padding: 4px 12px;
+    border-left: 2px solid var(--morrow-green);
+    white-space: pre-wrap;
+    scroll-margin-top: 24px;
+  }
+  .morrow-citation blockquote:target { background: #edf2dc; }
+  .morrow-citation .morrow-citation-meta { margin: 0 12px 12px; font: 12px/1.45 var(--morrow-mono); }
+  .stApp:has(.morrow-workspace) :is(input, [data-baseweb="input"], [data-baseweb="select"] > div, [data-testid="stFileUploaderDropzone"], details) {
+    background: var(--morrow-card);
+    color: var(--morrow-ink);
+    border-color: #a9b0a2;
+  }
+  .stApp:has(.morrow-workspace) [data-testid="stFileUploaderDropzone"] {
+    background: #f2f4eb;
+    border: 1px dashed #a9b0a2;
+  }
+  .stApp:has(.morrow-workspace) [data-testid="stFileUploaderDropzone"] :is(p, span, small) {
+    color: var(--morrow-muted);
+  }
+  .stApp:has(.morrow-workspace) [data-testid="stFileUploaderDropzone"] button [data-testid="stIconMaterial"] {
+    font-size: 0;
+  }
+  .stApp:has(.morrow-workspace) [data-testid="stFileUploaderDropzone"] button [data-testid="stIconMaterial"]::after {
+    content: "↑";
+    font: 16px/1 system-ui, sans-serif;
+  }
+  .stApp:has(.morrow-workspace) input::placeholder { color: #5c695c; opacity: 1; }
+  .stApp:has(.morrow-workspace) [data-baseweb="input"]:focus-within { border-color: var(--morrow-green); }
+  .stApp:has(.morrow-workspace) :is(small, [data-testid="stFileUploaderFileName"], [data-testid="stIconMaterial"]) {
+    color: var(--morrow-muted);
+  }
+  .stApp:has(.morrow-workspace) button[kind="secondary"] {
+    background: var(--morrow-card);
+    border-color: #a9b0a2;
+    color: var(--morrow-ink);
+  }
+  .stApp:has(.morrow-workspace) button[kind="secondary"]:hover { background: #edf0e5; }
+  .stApp:has(.morrow-workspace) :is(button[kind="primary"], [data-testid="stBaseButton-primaryFormSubmit"]) {
+    background: var(--morrow-ink);
+    border-color: var(--morrow-ink);
+    color: white;
+  }
+  .stApp:has(.morrow-workspace) :is(button[kind="primary"], [data-testid="stBaseButton-primaryFormSubmit"]) p { color: white; }
+  .stApp:has(.morrow-workspace) :is(button[kind="primary"], [data-testid="stBaseButton-primaryFormSubmit"]):hover { background: #3a4d39; }
+  .stApp:has(.morrow-workspace) :is(a, button, summary, input):focus-visible {
+    outline: 2px solid #4f6d2b;
+    outline-offset: 3px;
+  }
+  .stApp:has(.morrow-workspace) [data-testid="stText"] :is(div, pre, span) {
+    color: var(--morrow-ink);
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+  }
+  @media (max-width: 680px) {
+    .stApp:has(.morrow-workspace) [data-testid="stHorizontalBlock"] { flex-wrap: wrap; }
+    .stApp:has(.morrow-workspace) [data-testid="stColumn"] { flex: 1 1 100%; min-width: 0; }
+  }
+</style>
+<div class="morrow-workspace" aria-hidden="true"></div>

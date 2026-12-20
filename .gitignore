@@ -8,6 +8,19 @@ __pycache__/
 
 # Environment variables / secrets
 .env
+.env.*
+/.streamlit/secrets.toml
+
+# Fullerenes development tooling and private local inputs
+/node_modules/
+/.fullerenes/
+/documents/
+/samples/
+/evaluation/datasets/
+/instructions_AGY/
+/.aws/
+/.codex/
+/.agents/
 
 # Temporary test files in root
 /sample.*

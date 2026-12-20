@@ -1,0 +1,15 @@
+{
+  "name": "morrow-devtools",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "context:index": "node scripts/index-code-context.mjs",
+    "context:query": "fullerenes query --budget 1200",
+    "context:stats": "fullerenes stats",
+    "context:mcp": "fullerenes mcp ."
+  },
+  "devDependencies": {
+    "fullerenes": "0.1.4",
+    "fullerenes-core": "0.1.2"
+  }
+}

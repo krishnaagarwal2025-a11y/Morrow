@@ -1,0 +1,11 @@
+:root {
+  --morrow-paper: #f8f6f0;
+  --morrow-sheet: #fffef9;
+  --morrow-ink: #202920;
+  --morrow-muted: #4b584c;
+  --morrow-rule: #d7d9cf;
+  --morrow-green: #44613d;
+  --morrow-accent: #def396;
+  --morrow-serif: Georgia, "Times New Roman", serif;
+  --morrow-mono: ui-monospace, Consolas, monospace;
+}

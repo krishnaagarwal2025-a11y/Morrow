@@ -48,7 +48,7 @@ class RAGPipeline:
             context
         )
 
-        # 5. Generate the answer using Gemma
+        # 5. Generate the answer using the configured local Ollama model
         answer = generate_response(prompt)
 
         # 6. Format source information separately
